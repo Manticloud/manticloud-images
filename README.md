@@ -27,7 +27,9 @@ Published to `ghcr.io/manticloud/<image>`.
 
 ## Build one
 
-Needs podman 5 and Python 3.11 or later; the tools use the standard library only.
+Needs podman 5 and Python 3.11 or later; the tools use the standard library only. master's Ubuntu image is pulled
+from our copy on `ghcr.io/manticloud/mirror/`: `podman login ghcr.io` first while that package is private
+([docs/updates.md](docs/updates.md)).
 
 ```console
 python3 tools/build.py build cinder 2026.1 localhost/manti/cinder:one
