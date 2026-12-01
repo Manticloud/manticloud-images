@@ -45,16 +45,37 @@ class Ironic(unittest.TestCase):
 
     def test_it_builds_from_our_copy_of_the_base(self):
         """The build's BASE_IMAGE is build.mirrored(base): quay.io/centos deletes a digest once its tag moves on."""
-        calls, orig = [], (metal3.checkout, metal3.build.run)
+        calls, orig = [], (metal3.checkout, metal3.build.run, metal3.sources)
         metal3.checkout, metal3.build.run = (lambda _s: Path("src")), (lambda *a, **_k: calls.append(a))
+        metal3.sources = lambda _src: ["--build-arg", "IRONIC_SOURCE=ironic"]
         try:
             metal3.build_image("amd64", "localhost/t", False)
         finally:
-            metal3.checkout, metal3.build.run = orig
+            metal3.checkout, metal3.build.run, metal3.sources = orig
+        self.assertIn("IRONIC_SOURCE=ironic", calls[0])
         base = metal3.load()["base"]
         self.assertIn(f"BASE_IMAGE={metal3.build.mirrored(base)}", calls[0])
         self.assertNotEqual(metal3.build.mirrored(base), base)
         self.assertEqual({e["source"] for e in metal3.build.mirrors("metal3")}, {base})
+
+    def test_what_the_dockerfile_clones_from_opendev_comes_from_github_at_its_pinned_commit(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            src, calls, orig = Path(tmp), [], metal3.build.run
+            pins = {arg: f"{i:040x}" for i, arg in enumerate(metal3.SOURCES, 1)}
+            (src / "Dockerfile").write_text("".join(f"ARG {a}={c} # a branch\n" for a, c in pins.items()))
+            metal3.build.run = lambda *a, **_k: calls.append(a)
+            try:
+                args = metal3.sources(src)
+                (src / "Dockerfile").write_text("ARG IRONIC_SOURCE\n")
+                with self.assertRaises(SystemExit):
+                    metal3.sources(src)
+            finally:
+                metal3.build.run = orig
+        for arg, name in metal3.SOURCES.items():
+            self.assertIn(f"{arg}={name}", args)
+            self.assertIn(("git", "clone", "-q", f"https://github.com/openstack/{name}", str(src / "sources" / name)), calls)
+            self.assertIn(("git", "-C", str(src / "sources" / name), "checkout", "-q", "-B", "pinned", pins[arg]), calls)
 
 
 if __name__ == "__main__":

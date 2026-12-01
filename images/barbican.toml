@@ -2,7 +2,7 @@
 dockerfile = "barbican/Dockerfile"
 repo_arg = "BARBICAN_REPO"
 ref_arg = "BARBICAN_REF"
-source = "https://opendev.org/openstack/barbican"
+source = "https://github.com/openstack/barbican"
 check = "barbican-manage --version"
 
 [branches]

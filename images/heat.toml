@@ -2,7 +2,7 @@
 dockerfile = "heat/Dockerfile"
 repo_arg = "HEAT_REPO"
 ref_arg = "HEAT_REF"
-source = "https://opendev.org/openstack/heat"
+source = "https://github.com/openstack/heat"
 package = "openstack-heat"
 check = "heat-manage --version"
 

@@ -30,7 +30,7 @@
       "matchStrings": [
         "\\{ branch = \"(?<currentValue>[^\"]+)\", commit = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
       ],
-      "depNameTemplate": "https://opendev.org/openstack/cinder",
+      "depNameTemplate": "https://github.com/openstack/cinder",
       "datasourceTemplate": "git-refs"
     },
     {
@@ -53,7 +53,7 @@
       "matchStrings": [
         "\\{ branch = \"(?<currentValue>[^\"]+)\", commit = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
       ],
-      "depNameTemplate": "https://opendev.org/openstack/octavia",
+      "depNameTemplate": "https://github.com/openstack/octavia",
       "datasourceTemplate": "git-refs"
     },
     {
@@ -65,7 +65,7 @@
       "matchStrings": [
         "\\{ branch = \"(?<currentValue>[^\"]+)\", commit = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
       ],
-      "depNameTemplate": "https://opendev.org/openstack/heat",
+      "depNameTemplate": "https://github.com/openstack/heat",
       "datasourceTemplate": "git-refs"
     },
     {
@@ -77,7 +77,7 @@
       "matchStrings": [
         "\\{ branch = \"(?<currentValue>[^\"]+)\", commit = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
       ],
-      "depNameTemplate": "https://opendev.org/openstack/python-openstackclient",
+      "depNameTemplate": "https://github.com/openstack/python-openstackclient",
       "datasourceTemplate": "git-refs"
     },
     {
@@ -89,7 +89,7 @@
       "matchStrings": [
         "\\{ branch = \"(?<currentValue>[^\"]+)\", commit = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
       ],
-      "depNameTemplate": "https://opendev.org/openstack/barbican",
+      "depNameTemplate": "https://github.com/openstack/barbican",
       "datasourceTemplate": "git-refs"
     },
     {
@@ -101,7 +101,7 @@
       "matchStrings": [
         "\\{ branch = \"(?<currentValue>[^\"]+)\", commit = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
       ],
-      "depNameTemplate": "https://opendev.org/openstack/neutron",
+      "depNameTemplate": "https://github.com/openstack/neutron",
       "datasourceTemplate": "git-refs"
     },
     {
@@ -113,7 +113,7 @@
       "matchStrings": [
         "\\{ branch = \"(?<currentValue>[^\"]+)\", commit = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
       ],
-      "depNameTemplate": "https://opendev.org/openstack/nova",
+      "depNameTemplate": "https://github.com/openstack/nova",
       "datasourceTemplate": "git-refs"
     },
     {
@@ -125,7 +125,7 @@
       "matchStrings": [
         "\\{ branch = \"(?<currentValue>[^\"]+)\", commit = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
       ],
-      "depNameTemplate": "https://opendev.org/openstack/placement",
+      "depNameTemplate": "https://github.com/openstack/placement",
       "datasourceTemplate": "git-refs"
     },
     {
@@ -137,7 +137,7 @@
       "matchStrings": [
         "\\{ branch = \"(?<currentValue>[^\"]+)\", commit = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
       ],
-      "depNameTemplate": "https://opendev.org/openstack/glance",
+      "depNameTemplate": "https://github.com/openstack/glance",
       "datasourceTemplate": "git-refs"
     },
     {
@@ -149,7 +149,7 @@
       "matchStrings": [
         "\\{ branch = \"(?<currentValue>[^\"]+)\", commit = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
       ],
-      "depNameTemplate": "https://opendev.org/openstack/keystone",
+      "depNameTemplate": "https://github.com/openstack/keystone",
       "datasourceTemplate": "git-refs"
     },
     {
@@ -196,7 +196,7 @@
       "matchStrings": [
         "requirements = \"(?<currentDigest>[0-9a-f]{40})\""
       ],
-      "depNameTemplate": "https://opendev.org/openstack/requirements",
+      "depNameTemplate": "https://github.com/openstack/requirements",
       "currentValueTemplate": "master",
       "datasourceTemplate": "git-refs"
     },

@@ -33,6 +33,10 @@ CEPH_PACKAGES = ("ceph", "ceph-common", "python3-rados", "python3-rbd", "python3
                  "python3-ceph-common", "librados2", "librbd1", "libcephfs2", "libradosstriper1", "librgw2")
 SOURCE = "https://github.com/Manticloud/manticloud-images"
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
+# openstack/requirements' upper-constraints at a commit, from GitHub's mirror of it
+REQUIREMENTS = "https://raw.githubusercontent.com/openstack/requirements/{}/upper-constraints.txt"
+# venv_builder's own fetch, which redirects to opendev.org
+RELEASES_CONSTRAINTS = '"https://releases.openstack.org/constraints/upper/$(echo ${REQUIREMENTS_REF} | sed \'s/stable\\///\')"'
 DIGEST_REF = re.compile(r"^[^@\s]+:[^@\s]+@sha256:[0-9a-f]{64}$")
 # Pulled from our copy of the same digest, made once by the mirror workflow; the pin keeps naming the source. ECR caps
 # anonymous pulls per address, which GitHub's runners share; CentOS deletes a digest once its tag moves on.
@@ -132,6 +136,8 @@ def upstream_checkout(spec: Spec) -> Path:
     path = WORK / "openstack-helm-images"
     if not (path / ".git").exists():
         run("git", "clone", "-q", spec.upstream["repo"], str(path))
+    elif run("git", "remote", "get-url", "origin", capture=True, cwd=path).strip() != spec.upstream["repo"]:
+        run("git", "remote", "set-url", "origin", spec.upstream["repo"], cwd=path)      # upstream.toml's repo moved
     if run("git", "rev-parse", "HEAD", capture=True, cwd=path).strip() != spec.upstream["commit"]:
         run("git", "fetch", "-q", "origin", spec.upstream["branch"], cwd=path)
         run("git", "checkout", "-q", "--detach", spec.upstream["commit"], cwd=path)
@@ -224,7 +230,13 @@ def base_images(spec: Spec, ohi: Path) -> tuple[str, str]:
         "COPY 50-manti-snapshot /etc/apt/apt.conf.d/\n")
     run(ENGINE, "build", "-q", "--build-arg", f"FROM={mirrored(bb['from'])}", "--build-arg", f"CA={mirrored(bb['ca'])}",
         "-t", tag.format("ubuntu"), str(context))
-    run(ENGINE, "build", "-q", "-f", str(ohi / "venv_builder" / "Dockerfile"), "--build-arg", f"FROM={tag.format('ubuntu')}",
+    # its constraints file is replaced by pin_layers' anyway; fetched from the same pinned commit, not opendev
+    upstream_df = (ohi / "venv_builder" / "Dockerfile").read_text()
+    if upstream_df.count(RELEASES_CONSTRAINTS) != 1:
+        raise SystemExit("openstack-helm-images' venv_builder no longer fetches its constraints as build.py expects")
+    venv_df = context / "venv_builder.Dockerfile"
+    venv_df.write_text(upstream_df.replace(RELEASES_CONSTRAINTS, f'"{REQUIREMENTS.format(bb["requirements"])}"'))
+    run(ENGINE, "build", "-q", "-f", str(venv_df), "--build-arg", f"FROM={tag.format('ubuntu')}",
         "--build-arg", f"UV_IMAGE_VERSION={bb['uv']}", "--build-arg", "REQUIREMENTS_REF=master",
         "--build-arg", "SETUPTOOLS_CONSTRAINT=", "-t", tag.format("venv_builder"), str(ohi))
     run(ENGINE, "build", "-q", "-f", str(ohi / "base" / "Dockerfile"), "--build-arg", f"FROM={tag.format('ubuntu')}",
@@ -244,8 +256,7 @@ def pin_layers(spec: Spec, venv_builder: str, base: str) -> tuple[str, str]:
     (context / "50-manti-ceph").write_text("".join(
         f"Package: {p}\nPin: version {version}\nPin-Priority: 1001\n\n" for p in CEPH_PACKAGES))
     if "build_base" in spec.br:
-        url = f"https://opendev.org/openstack/requirements/raw/commit/{spec.br['build_base']['requirements']}/upper-constraints.txt"
-        original = urllib.request.urlopen(url).read().decode()
+        original = urllib.request.urlopen(REQUIREMENTS.format(spec.br["build_base"]["requirements"])).read().decode()
     else:
         original = run(ENGINE, "run", "--rm", venv_builder, "cat", "/upper-constraints.txt", capture=True)
     (context / "upper-constraints.txt").write_text(constrain(original, spec.br.get("constraints", {})))

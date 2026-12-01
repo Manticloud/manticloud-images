@@ -72,6 +72,15 @@ a pull request. Its build shows whether the fix fits: cryptography 49, for examp
 and then broke Cinder's imports until cursive went to 0.3.1. If a CVE doesn't apply to how the image is used, say so in
 `vex.json` (OpenVEX: the status, the justification, the impact) instead of pinning; never in a `.trivyignore`.
 
+## OpenStack's sources from GitHub
+
+Every OpenStack project, openstack-helm-images and openstack/requirements are fetched from GitHub's mirrors
+(`github.com/openstack/...`), never opendev.org, so an opendev outage doesn't stop a build. The mirrors carry the same
+commits, and every pin is a full commit, so a mirror that differs fails the fetch rather than building something else.
+Two fetches upstream makes itself are pointed there too: master's `venv_builder` constraints (`build.py`, at the
+pinned requirements commit) and metal3's Ironic and networking-generic-switch (`tools/metal3.py`, cloned into
+ironic-image's `sources/` at the commits its Dockerfile pins, which its `ironic-packages-list` installs from).
+
 ## Base images pulled from our copy
 
 Two sources can't be pulled from directly: `public.ecr.aws` (master's Ubuntu) caps anonymous pulls per address, and
