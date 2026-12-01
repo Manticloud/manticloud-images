@@ -2,7 +2,7 @@
 dockerfile = "glance/Dockerfile"
 repo_arg = "GLANCE_REPO"
 ref_arg = "GLANCE_REF"
-source = "https://opendev.org/openstack/glance"
+source = "https://github.com/openstack/glance"
 check = "glance-manage --version"
 
 [branches]

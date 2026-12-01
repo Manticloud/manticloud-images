@@ -2,7 +2,7 @@
 dockerfile = "placement/Dockerfile"
 repo_arg = "PLACEMENT_REPO"
 ref_arg = "PLACEMENT_REF"
-source = "https://opendev.org/openstack/placement"
+source = "https://github.com/openstack/placement"
 package = "openstack-placement"
 check = "placement-manage --version"
 

@@ -6,6 +6,7 @@
   build.py check IMAGE BRANCH TAG          the project commit, Ceph's version, the constraints and each driver
   build.py scan TAG [--out DIR]            Trivy, failing on a fixable critical or high CVE outside vex.json
   build.py version IMAGE BRANCH TAG        the tag to publish: <branch>-<ubuntu>-<project version>-<commit>
+  build.py mirrors [--for branches|metal3] each pinned image pulled from our copy, as JSON: source and copy
 """
 
 from __future__ import annotations
@@ -32,7 +33,14 @@ CEPH_PACKAGES = ("ceph", "ceph-common", "python3-rados", "python3-rbd", "python3
                  "python3-ceph-common", "librados2", "librbd1", "libcephfs2", "libradosstriper1", "librgw2")
 SOURCE = "https://github.com/Manticloud/manticloud-images"
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
+# openstack/requirements' upper-constraints at a commit, from GitHub's mirror of it
+REQUIREMENTS = "https://raw.githubusercontent.com/openstack/requirements/{}/upper-constraints.txt"
+# venv_builder's own fetch, which redirects to opendev.org
+RELEASES_CONSTRAINTS = '"https://releases.openstack.org/constraints/upper/$(echo ${REQUIREMENTS_REF} | sed \'s/stable\\///\')"'
 DIGEST_REF = re.compile(r"^[^@\s]+:[^@\s]+@sha256:[0-9a-f]{64}$")
+# Pulled from our copy of the same digest, made once by the mirror workflow; the pin keeps naming the source. ECR caps
+# anonymous pulls per address, which GitHub's runners share; CentOS deletes a digest once its tag moves on.
+MIRRORS = {"public.ecr.aws/": "ghcr.io/manticloud/mirror/", "quay.io/centos/": "ghcr.io/manticloud/mirror/centos/"}
 
 
 def load(path: Path) -> dict:
@@ -128,6 +136,8 @@ def upstream_checkout(spec: Spec) -> Path:
     path = WORK / "openstack-helm-images"
     if not (path / ".git").exists():
         run("git", "clone", "-q", spec.upstream["repo"], str(path))
+    elif run("git", "remote", "get-url", "origin", capture=True, cwd=path).strip() != spec.upstream["repo"]:
+        run("git", "remote", "set-url", "origin", spec.upstream["repo"], cwd=path)      # upstream.toml's repo moved
     if run("git", "rev-parse", "HEAD", capture=True, cwd=path).strip() != spec.upstream["commit"]:
         run("git", "fetch", "-q", "origin", spec.upstream["branch"], cwd=path)
         run("git", "checkout", "-q", "--detach", spec.upstream["commit"], cwd=path)
@@ -173,10 +183,42 @@ def constrain(original: str, pins: dict[str, dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def mirrored(ref: str) -> str:
+    """The same digest from our copy when the source is a capped registry: <name>:<tag>-<digest's first 12>@<digest>."""
+    for source, copy in MIRRORS.items():
+        if ref.startswith(source):
+            if not DIGEST_REF.match(ref):
+                raise ValueError(f"{ref}: a capped registry's image is pinned as <name>:<tag>@sha256:<digest>")
+            name, digest = ref[len(source):].split("@")
+            return f"{copy}{name}-{digest[7:19]}@{digest}"
+    return ref
+
+
+def base_refs(br: dict) -> list[str]:
+    """Every image a branch's base build pulls: upstream's published bases, or master's own inputs."""
+    bb = br.get("build_base", {})
+    return [r for r in (br.get("venv_builder"), br.get("base"), bb.get("from"), bb.get("ca")) if r]
+
+
+def pinned_bases(scope: str = "") -> dict[Path, list[str]]:
+    """Each file that pins a base image, and the images its build pulls: the branches', metal3's Ironic, or both."""
+    found = {}
+    if scope in ("", "branches"):
+        found = {p: base_refs(load(p)) for p in sorted((ROOT / "branches").glob("*.toml"))}
+    if scope in ("", "metal3"):
+        found[ROOT / "metal3" / "ironic.toml"] = [load(ROOT / "metal3" / "ironic.toml")["base"]]
+    return found
+
+
+def mirrors(scope: str = "") -> list[dict]:
+    refs = {r for used in pinned_bases(scope).values() for r in used}
+    return [{"source": r, "copy": mirrored(r)} for r in sorted(refs) if mirrored(r) != r]
+
+
 def base_images(spec: Spec, ohi: Path) -> tuple[str, str]:
     """The branch's venv_builder and base: published by upstream, or built here from its Dockerfiles (master)."""
     if "build_base" not in spec.br:
-        return spec.br["venv_builder"], spec.br["base"]
+        return mirrored(spec.br["venv_builder"]), mirrored(spec.br["base"])
     bb, tag = spec.br["build_base"], f"localhost/manti-base/{{}}:{spec.branch}"
     context = WORK / f"base-{spec.branch}"
     context.mkdir(parents=True, exist_ok=True)
@@ -186,9 +228,15 @@ def base_images(spec: Spec, ohi: Path) -> tuple[str, str]:
         "ARG FROM\nARG CA\nFROM ${CA} AS ca\nFROM ${FROM}\n"
         "COPY --from=ca /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt\n"
         "COPY 50-manti-snapshot /etc/apt/apt.conf.d/\n")
-    run(ENGINE, "build", "-q", "--build-arg", f"FROM={bb['from']}", "--build-arg", f"CA={bb['ca']}",
+    run(ENGINE, "build", "-q", "--build-arg", f"FROM={mirrored(bb['from'])}", "--build-arg", f"CA={mirrored(bb['ca'])}",
         "-t", tag.format("ubuntu"), str(context))
-    run(ENGINE, "build", "-q", "-f", str(ohi / "venv_builder" / "Dockerfile"), "--build-arg", f"FROM={tag.format('ubuntu')}",
+    # its constraints file is replaced by pin_layers' anyway; fetched from the same pinned commit, not opendev
+    upstream_df = (ohi / "venv_builder" / "Dockerfile").read_text()
+    if upstream_df.count(RELEASES_CONSTRAINTS) != 1:
+        raise SystemExit("openstack-helm-images' venv_builder no longer fetches its constraints as build.py expects")
+    venv_df = context / "venv_builder.Dockerfile"
+    venv_df.write_text(upstream_df.replace(RELEASES_CONSTRAINTS, f'"{REQUIREMENTS.format(bb["requirements"])}"'))
+    run(ENGINE, "build", "-q", "-f", str(venv_df), "--build-arg", f"FROM={tag.format('ubuntu')}",
         "--build-arg", f"UV_IMAGE_VERSION={bb['uv']}", "--build-arg", "REQUIREMENTS_REF=master",
         "--build-arg", "SETUPTOOLS_CONSTRAINT=", "-t", tag.format("venv_builder"), str(ohi))
     run(ENGINE, "build", "-q", "-f", str(ohi / "base" / "Dockerfile"), "--build-arg", f"FROM={tag.format('ubuntu')}",
@@ -208,8 +256,7 @@ def pin_layers(spec: Spec, venv_builder: str, base: str) -> tuple[str, str]:
     (context / "50-manti-ceph").write_text("".join(
         f"Package: {p}\nPin: version {version}\nPin-Priority: 1001\n\n" for p in CEPH_PACKAGES))
     if "build_base" in spec.br:
-        url = f"https://opendev.org/openstack/requirements/raw/commit/{spec.br['build_base']['requirements']}/upper-constraints.txt"
-        original = urllib.request.urlopen(url).read().decode()
+        original = urllib.request.urlopen(REQUIREMENTS.format(spec.br["build_base"]["requirements"])).read().decode()
     else:
         original = run(ENGINE, "run", "--rm", venv_builder, "cat", "/upper-constraints.txt", capture=True)
     (context / "upper-constraints.txt").write_text(constrain(original, spec.br.get("constraints", {})))
@@ -328,6 +375,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("matrix")
+    sub.add_parser("mirrors").add_argument("--for", dest="scope", choices=("branches", "metal3"), default="")
     for name in ("build", "check", "version"):
         p = sub.add_parser(name)
         p.add_argument("image")
@@ -342,6 +390,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "matrix":
         print(json.dumps(matrix()))
+    elif args.cmd == "mirrors":
+        print(json.dumps(mirrors(args.scope)))
     elif args.cmd == "scan":
         scan(args.tag, args.out)
     else:

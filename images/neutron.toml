@@ -2,7 +2,7 @@
 dockerfile = "neutron/Dockerfile"
 repo_arg = "NEUTRON_REPO"
 ref_arg = "NEUTRON_REF"
-source = "https://opendev.org/openstack/neutron"
+source = "https://github.com/openstack/neutron"
 check = "neutron-ovn-agent --version"
 
 [branches]

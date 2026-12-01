@@ -32,8 +32,19 @@ jobs:
       - id: matrix
         run: echo "matrix=$(python3 tools/build.py matrix)" >> "$GITHUB_OUTPUT"
 
-  image:
+  mirror:
     needs: test
+    uses: ./.github/workflows/mirror.yaml
+    with:
+      for: branches
+    permissions:
+      contents: read
+      packages: write
+
+  image:
+    needs: [test, mirror]
+    # a failed copy fails only the builds that pull it, not every branch's
+    if: ${{ !cancelled() && needs.test.result == 'success' }}
     name: ${{ matrix.image }} ${{ matrix.branch }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -58,6 +69,10 @@ jobs:
       TWO: localhost/manti/${{ matrix.image }}:${{ matrix.branch }}-two
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sign in to read the mirror
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: Build
         run: python3 tools/build.py build "$IMAGE" "$BRANCH" "$ONE"
       - name: Check the commit, Ceph, the constraints and every driver
@@ -113,16 +128,16 @@ jobs:
   # The one check to require on main: it passes only if every image on every branch did, so adding a branch or an
   # image doesn't change what's required.
   images:
-    needs: [test, image]
+    needs: [test, mirror, image]
     if: always()
     runs-on: ubuntu-24.04
     steps:
       - name: Every image on every branch passed
         env:
-          RESULTS: ${{ needs.test.result }} ${{ needs.image.result }}
+          RESULTS: ${{ needs.test.result }} ${{ needs.mirror.result }} ${{ needs.image.result }}
         run: |
-          echo "test and image: $RESULTS"
-          [ "$RESULTS" = "success success" ]
+          echo "test, mirror and image: $RESULTS"
+          [ "$RESULTS" = "success success success" ]
 
   release:
     needs: image

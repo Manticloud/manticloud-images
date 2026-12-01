@@ -3,7 +3,7 @@
 dockerfile = "nova/Dockerfile"
 repo_arg = "NOVA_REPO"
 ref_arg = "NOVA_REF"
-source = "https://opendev.org/openstack/nova"
+source = "https://github.com/openstack/nova"
 check = "nova-manage --version"
 
 [branches]

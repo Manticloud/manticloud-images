@@ -2,7 +2,7 @@
 dockerfile = "cinder/Dockerfile"
 repo_arg = "CINDER_REPO"
 ref_arg = "CINDER_REF"
-source = "https://opendev.org/openstack/cinder"
+source = "https://github.com/openstack/cinder"
 check = "cinder-manage --version"
 
 [branches]

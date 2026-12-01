@@ -6,7 +6,7 @@ repo = "https://github.com/metal3-io/ironic-image"
 branch = "release-39.0"
 commit = "9f9f54ce1a5adef3deaf16ddc94d492a3adb423c"
 # upstream's BASE_IMAGE, by digest
-base = "quay.io/centos/centos:stream9-minimal@sha256:9ff24005ad72d016144745631e70b79abf8bab731bedb07c8bfe2b10f994b6af"
+base = "quay.io/centos/centos:stream9-minimal@sha256:a16137204887ea0ccf4b9717f7815f6a82aa405bf54b9fe3d963ed3c6a8e9b6b"
 # Ironic's own commit, as its installed package records it (pbr.json's git_version; 39.0.1.dev32)
 ironic = "9074fcc3d"
 # Ironic and its Redfish library import; both CPUs' UEFI boot images and iPXE binaries are there, whichever CPU it's for

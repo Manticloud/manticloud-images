@@ -41,6 +41,23 @@ class Repo(unittest.TestCase):
                 with self.subTest(workflow=path.name, uses=ref):
                     self.assertTrue(ref.startswith("./") or re.search(r"@[0-9a-f]{40}$", ref), ref)
 
+    def test_a_capped_registry_is_pulled_from_our_copy_of_the_same_digest(self):
+        """Every pinned image on a capped registry is one the build pulls through build.mirrored, by the same digest."""
+        for path, used in build.pinned_bases().items():
+            text = path.read_text()
+            for source in build.MIRRORS:
+                with self.subTest(file=path.name, registry=source):
+                    self.assertEqual(text.count(f'"{source}'), sum(r.startswith(source) for r in used))
+        for entry in build.mirrors():
+            with self.subTest(**entry):
+                self.assertRegex(entry["copy"], build.DIGEST_REF)
+                self.assertEqual(entry["source"].split("@")[1], entry["copy"].split("@")[1])
+                self.assertTrue(any(entry["copy"].startswith(c) for c in build.MIRRORS.values()))
+        ref = "quay.io/a/b:t@sha256:" + "0" * 64
+        self.assertEqual(build.mirrored(ref), ref)
+        with self.assertRaises(ValueError):
+            build.mirrored(next(iter(build.MIRRORS)) + "a/b:t")
+
     def test_renovate_moves_every_images_project_pins(self):
         import json
         managers = json.loads((ROOT / "renovate.json").read_text())["customManagers"]

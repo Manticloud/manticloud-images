@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -21,6 +22,10 @@ import build  # noqa: E402
 
 SPEC = build.ROOT / "metal3" / "ironic.toml"
 PLATFORMS = ("amd64", "arm64")
+# What upstream's Dockerfile installs from opendev.org at a commit (its ARG), cloned from GitHub's mirror into its
+# sources/ folder instead, which its ironic-packages-list installs from: the build-arg names the folder.
+SOURCES = {"IRONIC_SOURCE": "ironic", "NGS_SOURCE": "networking-generic-switch"}
+GITHUB = "https://github.com/openstack/{}"
 # pbr records the commit Ironic was installed from
 PBR = "/usr/lib/python3.12/site-packages/ironic-*.dist-info/pbr.json"
 
@@ -47,6 +52,23 @@ def checkout(spec: dict) -> Path:
     return path
 
 
+def sources(src: Path) -> list[str]:
+    """Each SOURCES repository at the commit the Dockerfile pins, under sources/; the build-args that select them."""
+    dockerfile, args = (src / "Dockerfile").read_text(), []
+    for arg, name in SOURCES.items():
+        found = re.search(rf"^ARG {arg}=([0-9a-f]{{40}})\b", dockerfile, re.M)
+        if not found:
+            raise SystemExit(f"ironic-image's Dockerfile no longer pins {arg} to a commit")
+        repo = src / "sources" / name
+        if not (repo / ".git").exists():
+            build.run("git", "clone", "-q", GITHUB.format(name), str(repo))
+        if subprocess.run(["git", "-C", str(repo), "cat-file", "-e", found[1] + "^{commit}"], stderr=subprocess.DEVNULL).returncode:
+            build.run("git", "-C", str(repo), "fetch", "-q", "origin", "--tags")
+        build.run("git", "-C", str(repo), "checkout", "-q", "-B", "pinned", found[1])
+        args += ["--build-arg", f"{arg}={name}"]
+    return args
+
+
 def labels(spec: dict) -> dict[str, str]:
     return {"org.opencontainers.image.source": build.SOURCE,
             "org.opencontainers.image.licenses": "Apache-2.0",
@@ -59,7 +81,7 @@ def build_image(platform: str, tag: str, no_cache: bool) -> None:
         raise SystemExit(f"platform is one of {', '.join(PLATFORMS)}")
     spec = load()
     src = checkout(spec)
-    cmd = [build.ENGINE, "build", "--platform", f"linux/{platform}", "--build-arg", f"BASE_IMAGE={spec['base']}",
+    cmd = [build.ENGINE, "build", "--platform", f"linux/{platform}", "--build-arg", f"BASE_IMAGE={build.mirrored(spec['base'])}", *sources(src),
            *[a for k, v in labels(spec).items() for a in ("--label", f"{k}={v}")], "-t", tag]
     build.run(*cmd, *(["--no-cache"] if no_cache else []), str(src))
 

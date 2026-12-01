@@ -2,7 +2,7 @@
 dockerfile = "openstack-client/Dockerfile"
 repo_arg = "OPENSTACKCLIENT_REPO"
 ref_arg = "OPENSTACKCLIENT_REF"
-source = "https://opendev.org/openstack/python-openstackclient"
+source = "https://github.com/openstack/python-openstackclient"
 package = "python-openstackclient"
 check = "openstack --version"
 

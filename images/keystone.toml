@@ -2,7 +2,7 @@
 dockerfile = "keystone/Dockerfile"
 repo_arg = "KEYSTONE_REPO"
 ref_arg = "KEYSTONE_REF"
-source = "https://opendev.org/openstack/keystone"
+source = "https://github.com/openstack/keystone"
 check = "keystone-manage --version && python -c 'import keystone.oauth1.core, keystone.federation.utils'"
 
 [branches]

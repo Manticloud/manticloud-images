@@ -3,5 +3,5 @@ packages = ["nfs-common"]
 python = []
 check = "mount.nfs -V && python -c 'from cinder import objects; objects.register_all(); import cinder.volume.drivers.nfs, cinder.backup.drivers.nfs'"
 license = "GPL-2.0 (nfs-utils), Apache-2.0 (Cinder)"
-source = "https://opendev.org/openstack/cinder"
+source = "https://github.com/openstack/cinder"
 tested = false
