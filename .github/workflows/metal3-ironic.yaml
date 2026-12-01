@@ -5,10 +5,10 @@ name: metal3 Ironic
 
 on:
   pull_request:
-    paths: ["metal3/**", "tools/metal3.py", "tools/build.py", ".github/workflows/metal3-ironic.yaml"]
+    paths: ["metal3/**", "tools/metal3.py", "tools/build.py", ".github/workflows/metal3-ironic.yaml", ".github/workflows/mirror.yaml"]
   push:
     branches: [main]
-    paths: ["metal3/**", "tools/metal3.py", "tools/build.py", ".github/workflows/metal3-ironic.yaml"]
+    paths: ["metal3/**", "tools/metal3.py", "tools/build.py", ".github/workflows/metal3-ironic.yaml", ".github/workflows/mirror.yaml"]
     tags: ["metal3-ironic-*"]
   workflow_dispatch:
 
@@ -24,7 +24,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  mirror:
+    uses: ./.github/workflows/mirror.yaml
+    with:
+      for: metal3
+    permissions:
+      contents: read
+      packages: write
+
   platform:
+    needs: mirror
     name: metal3-ironic ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
@@ -48,6 +57,10 @@ jobs:
       ONE: localhost/manti/metal3-ironic:${{ matrix.platform }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sign in to read the mirror
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: Build
         run: python3 tools/metal3.py build "$PLATFORM" "$ONE"
       - name: Check Ironic's commit and what the image must hold

@@ -1,0 +1,52 @@
+# Each base image the caller's builds pull from our copy (build.py mirrors --for) is copied there once per digest, every
+# architecture with its digest kept; a digest already copied is skipped. The copy itself is one pull from the source:
+# if it's refused (toomanyrequests) or gone, re-run or move the pin (docs/updates.md). Every copy is tried before the
+# job fails. Called by build.yaml (branches) and metal3-ironic.yaml (metal3) before they build.
+name: Mirror
+
+on:
+  workflow_call:
+    inputs:
+      for:
+        description: "Whose base images: branches or metal3"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  copy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Copy what isn't copied yet
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/auth.json
+          FOR: ${{ inputs.for }}
+        run: |
+          echo "$TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          list=$(python3 tools/build.py mirrors --for "$FOR" | jq -r '.[] | "\(.source) \(.copy)"')
+          failed=""
+          while read -r source copy; do
+            [ -n "$source" ] || continue
+            digest="${copy##*@}" name="${copy%%:*}" tagged="${copy%@*}"
+            if skopeo inspect --raw "docker://$name@$digest" > /dev/null 2>&1; then echo "copied: $copy"; continue; fi
+            if skopeo copy --all --preserve-digests --retry-times 3 "docker://${source%%:*}@$digest" "docker://$tagged" \
+               && skopeo inspect --raw "docker://$name@$digest" > /dev/null; then
+              echo "copied now: $copy"
+            else
+              echo "::error::not copied: $source"; failed=1
+            fi
+          done <<< "$list"
+          [ -z "$failed" ]
+

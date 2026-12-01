@@ -32,30 +32,14 @@ jobs:
       - id: matrix
         run: echo "matrix=$(python3 tools/build.py matrix)" >> "$GITHUB_OUTPUT"
 
-  # A base image on a registry that caps anonymous pulls per address (build.py's MIRRORS) is copied to ours once per
-  # digest, every architecture with its digest kept, so the builds pull the copy; a digest already copied is skipped.
-  # The copy itself is one anonymous pull: if the registry refuses it, re-run the failed jobs (docs/updates.md).
   mirror:
     needs: test
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    uses: ./.github/workflows/mirror.yaml
+    with:
+      for: branches
     permissions:
       contents: read
       packages: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Copy what isn't copied yet
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REGISTRY_AUTH_FILE: ${{ runner.temp }}/auth.json
-        run: |
-          echo "$TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          python3 tools/build.py mirrors | jq -r '.[] | "\(.source) \(.copy)"' | while read -r source copy; do
-            digest="${copy##*@}" name="${copy%%:*}" tagged="${copy%@*}"
-            if skopeo inspect --raw "docker://$name@$digest" > /dev/null 2>&1; then echo "copied: $copy"; continue; fi
-            skopeo copy --all --preserve-digests --retry-times 3 "docker://${source%%:*}@$digest" "docker://$tagged"
-            skopeo inspect --raw "docker://$name@$digest" > /dev/null
-          done
 
   image:
     needs: [test, mirror]

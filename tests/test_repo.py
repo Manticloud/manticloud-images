@@ -43,10 +43,10 @@ class Repo(unittest.TestCase):
 
     def test_a_capped_registry_is_pulled_from_our_copy_of_the_same_digest(self):
         """Every pinned image on a capped registry is one the build pulls through build.mirrored, by the same digest."""
-        for path in (ROOT / "branches").glob("*.toml"):
-            text, used = path.read_text(), build.base_refs(build.load(path))
+        for path, used in build.pinned_bases().items():
+            text = path.read_text()
             for source in build.MIRRORS:
-                with self.subTest(branch=path.stem, registry=source):
+                with self.subTest(file=path.name, registry=source):
                     self.assertEqual(text.count(f'"{source}'), sum(r.startswith(source) for r in used))
         for entry in build.mirrors():
             with self.subTest(**entry):

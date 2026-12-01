@@ -59,7 +59,7 @@ def build_image(platform: str, tag: str, no_cache: bool) -> None:
         raise SystemExit(f"platform is one of {', '.join(PLATFORMS)}")
     spec = load()
     src = checkout(spec)
-    cmd = [build.ENGINE, "build", "--platform", f"linux/{platform}", "--build-arg", f"BASE_IMAGE={spec['base']}",
+    cmd = [build.ENGINE, "build", "--platform", f"linux/{platform}", "--build-arg", f"BASE_IMAGE={build.mirrored(spec['base'])}",
            *[a for k, v in labels(spec).items() for a in ("--label", f"{k}={v}")], "-t", tag]
     build.run(*cmd, *(["--no-cache"] if no_cache else []), str(src))
 

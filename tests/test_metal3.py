@@ -43,6 +43,19 @@ class Ironic(unittest.TestCase):
                 finally:
                     metal3.build.load = orig
 
+    def test_it_builds_from_our_copy_of_the_base(self):
+        """The build's BASE_IMAGE is build.mirrored(base): quay.io/centos deletes a digest once its tag moves on."""
+        calls, orig = [], (metal3.checkout, metal3.build.run)
+        metal3.checkout, metal3.build.run = (lambda _s: Path("src")), (lambda *a, **_k: calls.append(a))
+        try:
+            metal3.build_image("amd64", "localhost/t", False)
+        finally:
+            metal3.checkout, metal3.build.run = orig
+        base = metal3.load()["base"]
+        self.assertIn(f"BASE_IMAGE={metal3.build.mirrored(base)}", calls[0])
+        self.assertNotEqual(metal3.build.mirrored(base), base)
+        self.assertEqual({e["source"] for e in metal3.build.mirrors("metal3")}, {base})
+
 
 if __name__ == "__main__":
     unittest.main()

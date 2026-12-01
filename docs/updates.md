@@ -72,15 +72,17 @@ a pull request. Its build shows whether the fix fits: cryptography 49, for examp
 and then broke Cinder's imports until cursive went to 0.3.1. If a CVE doesn't apply to how the image is used, say so in
 `vex.json` (OpenVEX: the status, the justification, the impact) instead of pinning; never in a `.trivyignore`.
 
-## Base images on a capped registry
+## Base images pulled from our copy
 
-Ubuntu's image for master comes from `public.ecr.aws`, which caps anonymous pulls per address, and GitHub's runners share
-their addresses. `build.py`'s `MIRRORS` names such registries: the build pulls the same digest from
-`ghcr.io/manticloud/mirror/` instead, and the workflow's `mirror` job copies a digest there, every architecture with its
-digest kept, the first time a branch file pins it. The branch file keeps naming the source, so Renovate still watches it.
+Two sources can't be pulled from directly: `public.ecr.aws` (master's Ubuntu) caps anonymous pulls per address, and
+GitHub's runners share their addresses; `quay.io/centos` (metal3's Ironic) deletes a digest once its tag moves on.
+`build.py`'s `MIRRORS` names them: the builds pull the same digest from `ghcr.io/manticloud/mirror/` instead, and
+`mirror.yaml`, which both build workflows call first, copies a digest there, every architecture with its digest kept, the
+first time a file pins it. The pin keeps naming the source, so Renovate still watches it.
 
-- **The copy is one anonymous pull.** If the registry refuses it (`toomanyrequests`), re-run the failed jobs: the
-  `mirror` job, then the builds that waited on it. Builds that don't pull the copy run either way.
+- **The copy is one pull from the source.** If it's refused (`toomanyrequests`), re-run the failed jobs: the mirror,
+  then the builds that waited on it. If the digest is already gone upstream (`manifest unknown`), move the pin to the
+  tag's current digest. Builds that don't pull a copy run either way.
 - **A new mirrored image is private.** An organization administrator makes each new package under
   `ghcr.io/manticloud/mirror/` public once, in its package settings; until then a fork's pull request and a local build
   without `podman login ghcr.io` can't read it.

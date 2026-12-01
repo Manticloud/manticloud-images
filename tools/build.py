@@ -6,7 +6,7 @@
   build.py check IMAGE BRANCH TAG          the project commit, Ceph's version, the constraints and each driver
   build.py scan TAG [--out DIR]            Trivy, failing on a fixable critical or high CVE outside vex.json
   build.py version IMAGE BRANCH TAG        the tag to publish: <branch>-<ubuntu>-<project version>-<commit>
-  build.py mirrors                         each pinned image pulled from our copy, as JSON: source and copy
+  build.py mirrors [--for branches|metal3] each pinned image pulled from our copy, as JSON: source and copy
 """
 
 from __future__ import annotations
@@ -34,9 +34,9 @@ CEPH_PACKAGES = ("ceph", "ceph-common", "python3-rados", "python3-rbd", "python3
 SOURCE = "https://github.com/Manticloud/manticloud-images"
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 DIGEST_REF = re.compile(r"^[^@\s]+:[^@\s]+@sha256:[0-9a-f]{64}$")
-# Registries whose anonymous pulls are capped per address, which GitHub's runners share: pulled from our copy of the
-# same digest instead, made once by the workflow's mirror job. The branch files keep naming the source.
-MIRRORS = {"public.ecr.aws/": "ghcr.io/manticloud/mirror/"}
+# Pulled from our copy of the same digest, made once by the mirror workflow; the pin keeps naming the source. ECR caps
+# anonymous pulls per address, which GitHub's runners share; CentOS deletes a digest once its tag moves on.
+MIRRORS = {"public.ecr.aws/": "ghcr.io/manticloud/mirror/", "quay.io/centos/": "ghcr.io/manticloud/mirror/centos/"}
 
 
 def load(path: Path) -> dict:
@@ -194,8 +194,18 @@ def base_refs(br: dict) -> list[str]:
     return [r for r in (br.get("venv_builder"), br.get("base"), bb.get("from"), bb.get("ca")) if r]
 
 
-def mirrors() -> list[dict]:
-    refs = {r for p in sorted((ROOT / "branches").glob("*.toml")) for r in base_refs(load(p))}
+def pinned_bases(scope: str = "") -> dict[Path, list[str]]:
+    """Each file that pins a base image, and the images its build pulls: the branches', metal3's Ironic, or both."""
+    found = {}
+    if scope in ("", "branches"):
+        found = {p: base_refs(load(p)) for p in sorted((ROOT / "branches").glob("*.toml"))}
+    if scope in ("", "metal3"):
+        found[ROOT / "metal3" / "ironic.toml"] = [load(ROOT / "metal3" / "ironic.toml")["base"]]
+    return found
+
+
+def mirrors(scope: str = "") -> list[dict]:
+    refs = {r for used in pinned_bases(scope).values() for r in used}
     return [{"source": r, "copy": mirrored(r)} for r in sorted(refs) if mirrored(r) != r]
 
 
@@ -354,7 +364,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("matrix")
-    sub.add_parser("mirrors")
+    sub.add_parser("mirrors").add_argument("--for", dest="scope", choices=("branches", "metal3"), default="")
     for name in ("build", "check", "version"):
         p = sub.add_parser(name)
         p.add_argument("image")
@@ -370,7 +380,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "matrix":
         print(json.dumps(matrix()))
     elif args.cmd == "mirrors":
-        print(json.dumps(mirrors()))
+        print(json.dumps(mirrors(args.scope)))
     elif args.cmd == "scan":
         scan(args.tag, args.out)
     else:
