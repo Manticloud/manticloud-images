@@ -1,14 +1,14 @@
 # Each base image the caller's builds pull from our copy (build.py mirrors --for) is copied there once per digest, every
 # architecture with its digest kept; a digest already copied is skipped. The copy itself is one pull from the source:
 # if it's refused (toomanyrequests) or gone, re-run or move the pin (docs/updates.md). Every copy is tried before the
-# job fails. Called by build.yaml (branches) and metal3-ironic.yaml (metal3) before they build.
+# job fails. Called by build.yaml (branches), metal3-ironic.yaml (metal3) and kubernetes-entrypoint.yaml (entrypoint) before they build.
 name: Mirror
 
 on:
   workflow_call:
     inputs:
       for:
-        description: "Whose base images: branches or metal3"
+        description: "Whose base images: branches, metal3 or entrypoint"
         type: string
         required: true
 

@@ -40,6 +40,8 @@ regular expression per kind of pin. Both are free on a public repository.
 | GitHub actions | `.github/workflows/` | each action's releases, kept pinned by commit |
 | Ironic's commit | `metal3/ironic.toml` | metal3-io/ironic-image's `release-39.0` branch |
 | Ironic's base image | `metal3/ironic.toml`: `base` | the tag's current digest |
+| kubernetes-entrypoint's commit | `entrypoint/kubernetes-entrypoint.toml` | airship/kubernetes-entrypoint's `master` branch |
+| kubernetes-entrypoint's base and Go images | `entrypoint/kubernetes-entrypoint.toml`: `base`, `golang` | the tag's current digest |
 
 Renovate's **Dependency Dashboard** issue lists every pin it found and every pending update. A pin missing from it means
 its `customManagers` expression didn't match the file: fix the expression, or the file.

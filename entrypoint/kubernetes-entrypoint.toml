@@ -1,0 +1,14 @@
+# kubernetes-entrypoint, the init container every openstack-helm pod waits in for its dependencies: airship's
+# kubernetes-entrypoint (Apache-2.0) built from its own images/Dockerfile.ubuntu_noble, unchanged, at one commit, for
+# amd64 and arm64, as one multi-arch image. quay.io/airshipit publishes it under moving tags and drops the old digests.
+# Its release stage runs apt upgrade as it builds, so two builds can differ: it's held to its check and a scan report,
+# not to compare_builds.py (tools/entrypoint.py).
+repo = "https://opendev.org/airship/kubernetes-entrypoint"
+branch = "master"
+commit = "a7ece689d68e4f5211af155e98655338d8249b10"
+dockerfile = "images/Dockerfile.ubuntu_noble"
+# upstream's FROM and GOLANG_IMAGE, by digest; a capped registry's is pulled from our copy
+base = "public.ecr.aws/ubuntu/ubuntu:noble@sha256:47c04d48ae8c618d8f6835ffb0bfd4305c5e096786c7da7bdd1828f02063d7f4"
+golang = "public.ecr.aws/docker/library/golang:1.26.9-trixie@sha256:f06b7122f888680048afb247c4e5f49c0069eb6c4c1ccae0f3f4834527a8d22c"
+# the binary is there and the image runs as nobody, as upstream's does
+check = "test -x /usr/local/bin/kubernetes-entrypoint && test \"$(id -u)\" = 65534"

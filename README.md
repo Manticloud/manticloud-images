@@ -24,6 +24,8 @@ Published to `ghcr.io/manticloud/<image>`.
 | `tools/compare_builds.py` | compares two builds file by file; fails on anything `build-noise.toml` doesn't name |
 | `metal3/ironic.toml` | `metal3-ironic`, metal3's standalone Ironic: metal3-io/ironic-image at a commit, its base image by digest, and what it must hold |
 | `tools/metal3.py` | build, check and scan `metal3-ironic` for one platform |
+| `entrypoint/kubernetes-entrypoint.toml` | `kubernetes-entrypoint`, openstack-helm's dependency-wait init container: airship's source at a commit, its Ubuntu and Go images by digest |
+| `tools/entrypoint.py` | build, check and scan `kubernetes-entrypoint` for one platform |
 
 ## Build one
 
@@ -59,6 +61,19 @@ It isn't an openstack-helm Ironic service image: that would be `images/ironic.to
 python3 tools/metal3.py build arm64 localhost/manti/metal3-ironic:arm64
 python3 tools/metal3.py check localhost/manti/metal3-ironic:arm64
 python3 tools/metal3.py scan localhost/manti/metal3-ironic:arm64
+```
+
+## kubernetes-entrypoint
+
+`kubernetes-entrypoint` is the init container every openstack-helm pod waits in until its dependencies are up. It's built
+from airship's own `images/Dockerfile.ubuntu_noble`, unchanged, at a commit, for amd64 and arm64: quay.io/airshipit
+publishes it only under moving tags and drops a digest once its tag moves on. Like metal3's Ironic, its build installs
+Ubuntu's current packages, so it isn't held to `compare_builds.py` and its scan is reported, not failed on. A
+`kubernetes-entrypoint-*` tag publishes `ghcr.io/manticloud/kubernetes-entrypoint:<branch>-<commit>`, both platforms as one image.
+
+```console
+python3 tools/entrypoint.py build amd64 localhost/manti/kubernetes-entrypoint:amd64
+python3 tools/entrypoint.py check localhost/manti/kubernetes-entrypoint:amd64
 ```
 
 ## Add

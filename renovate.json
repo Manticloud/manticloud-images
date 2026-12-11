@@ -256,6 +256,28 @@
         "base = \"(?<depName>[^:\"]+):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[0-9a-f]{64})\""
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "description": "airship's kubernetes-entrypoint, at a commit on its branch",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^entrypoint/kubernetes-entrypoint\\.toml$/"
+      ],
+      "matchStrings": [
+        "repo = \"(?<depName>[^\"]+)\"\\nbranch = \"(?<currentValue>[^\"]+)\"\\ncommit = \"(?<currentDigest>[0-9a-f]{40})\""
+      ],
+      "datasourceTemplate": "git-refs"
+    },
+    {
+      "description": "kubernetes-entrypoint's base and Go images by tag and digest",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^entrypoint/kubernetes-entrypoint\\.toml$/"
+      ],
+      "matchStrings": [
+        "(?:base|golang) = \"(?<depName>[^:\"]+):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[0-9a-f]{64})\""
+      ],
+      "datasourceTemplate": "docker"
     }
   ]
 }
