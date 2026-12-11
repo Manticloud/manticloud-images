@@ -46,12 +46,13 @@ class KubernetesEntrypoint(unittest.TestCase):
                     entrypoint.build.load = orig
 
     def test_it_builds_upstreams_dockerfile_from_our_copy_of_both_images(self):
-        calls, orig = [], (entrypoint.checkout, entrypoint.build.run)
+        calls, orig = [], (entrypoint.checkout, entrypoint.build.run, entrypoint.same_tags)
         entrypoint.checkout, entrypoint.build.run = (lambda _s: Path("src")), (lambda *a, **_k: calls.append(a))
+        entrypoint.same_tags = lambda *_a: None
         try:
             entrypoint.build_image("arm64", "localhost/t", False)
         finally:
-            entrypoint.checkout, entrypoint.build.run = orig
+            entrypoint.checkout, entrypoint.build.run, entrypoint.same_tags = orig
         spec = entrypoint.load()
         self.assertIn(str(Path("src") / spec["dockerfile"]), calls[0])
         self.assertIn(f"FROM={entrypoint.build.mirrored(spec['base'])}", calls[0])
@@ -62,3 +63,12 @@ class KubernetesEntrypoint(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Tags(unittest.TestCase):
+    def test_a_base_or_go_tag_other_than_upstreams_default_is_refused(self):
+        spec = entrypoint.load()
+        good = "ARG FROM=quay.io/airshipit/ubuntu:noble\nARG GOLANG_IMAGE=quay.io/airshipit/golang:1.26.9-trixie\n"
+        entrypoint.same_tags(spec, good)
+        with self.assertRaises(SystemExit):
+            entrypoint.same_tags(spec, good.replace("1.26.9", "1.27.0"))

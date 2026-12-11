@@ -2,7 +2,7 @@
 """Build, check and scan kubernetes-entrypoint from airship's own Dockerfile, unchanged, one platform at a time.
 
   entrypoint.py build PLATFORM TAG [--no-cache]   PLATFORM is amd64 or arm64
-  entrypoint.py check TAG                         its upstream commit label, and the spec's check
+  entrypoint.py check TAG                         its commit label (checkout() verified the commit), and the spec's check
   entrypoint.py scan TAG [--out DIR]              Trivy's report and SBOM: reported, never failed on
   entrypoint.py version                           the tag to publish: <branch>-<commit>
 """
@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -43,7 +44,19 @@ def checkout(spec: dict) -> Path:
     if build.run("git", "rev-parse", "HEAD", capture=True, cwd=path).strip() != spec["commit"]:
         build.run("git", "fetch", "-q", "origin", spec["branch"], cwd=path)
         build.run("git", "checkout", "-q", "--detach", spec["commit"], cwd=path)
+    if build.run("git", "rev-parse", "HEAD", capture=True, cwd=path).strip() != spec["commit"]:
+        raise SystemExit(f"kubernetes-entrypoint isn't at {spec['commit']}")
     return path
+
+
+def same_tags(spec: dict, dockerfile: str | Path) -> None:
+    """Refused unless base and golang carry the tags upstream's Dockerfile names for FROM and GOLANG_IMAGE."""
+    dockerfile = dockerfile.read_text() if isinstance(dockerfile, Path) else dockerfile
+    for arg, key in (("FROM", "base"), ("GOLANG_IMAGE", "golang")):
+        found = re.search(rf"^ARG {arg}=(\S+)", dockerfile, re.M)
+        want = spec[key].split("@")[0].rsplit("/", 1)[1]
+        if not found or found[1].rsplit("/", 1)[1] != want:
+            raise SystemExit(f"upstream's {arg} is {found[1] if found else 'gone'}, not {want}: move {key} with it")
 
 
 def labels(spec: dict) -> dict[str, str]:
@@ -58,6 +71,7 @@ def build_image(platform: str, tag: str, no_cache: bool) -> None:
         raise SystemExit(f"platform is one of {', '.join(PLATFORMS)}")
     spec = load()
     src = checkout(spec)
+    same_tags(spec, src / spec["dockerfile"])
     cmd = [build.ENGINE, "build", "--platform", f"linux/{platform}", "-f", str(src / spec["dockerfile"]),
            "--build-arg", f"FROM={build.mirrored(spec['base'])}", "--build-arg", f"GOLANG_IMAGE={build.mirrored(spec['golang'])}",
            *[a for k, v in labels(spec).items() for a in ("--label", f"{k}={v}")], "-t", tag]

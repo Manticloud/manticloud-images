@@ -84,13 +84,14 @@ commits, and every pin is a full commit, so a mirror that differs fails the fetc
 Two fetches upstream makes itself are pointed there too: master's `venv_builder` constraints (`build.py`, at the
 pinned requirements commit) and metal3's Ironic and networking-generic-switch (`tools/metal3.py`, cloned into
 ironic-image's `sources/` at the commits its Dockerfile pins, which its `ironic-packages-list` installs from).
+kubernetes-entrypoint comes from airship's GitHub mirror (`github.com/airshipit/...`) the same way.
 
 ## Base images pulled from our copy
 
-Two sources can't be pulled from directly: `public.ecr.aws` (master's Ubuntu) caps anonymous pulls per address, and
+Two sources can't be pulled from directly: `public.ecr.aws` (master's Ubuntu, and kubernetes-entrypoint's Ubuntu and Go) caps anonymous pulls per address, and
 GitHub's runners share their addresses; `quay.io/centos` (metal3's Ironic) deletes a digest once its tag moves on.
 `build.py`'s `MIRRORS` names them: the builds pull the same digest from `ghcr.io/manticloud/mirror/` instead, and
-`mirror.yaml`, which both build workflows call first, copies a digest there, every architecture with its digest kept, the
+`mirror.yaml`, which every build workflow calls first, copies a digest there, every architecture with its digest kept, the
 first time a file pins it. The pin keeps naming the source, so Renovate still watches it.
 
 - **The copy is one pull from the source.** If it's refused (`toomanyrequests`), re-run the failed jobs: the mirror,
