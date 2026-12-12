@@ -247,7 +247,7 @@ def base_images(spec: Spec, ohi: Path) -> tuple[str, str]:
 
 def pin_layers(spec: Spec, venv_builder: str, base: str) -> tuple[str, str]:
     """Our two layers: the snapshot, the constraints and the project's mirror on venv_builder; the snapshot and
-    Ceph's version on base. Nothing but files, so they're the same every time."""
+    Ceph's version on base, whose packages are upgraded to the snapshot."""
     context = WORK / f"{spec.image}-{spec.branch}"
     shutil.rmtree(context, ignore_errors=True)
     context.mkdir(parents=True)
@@ -271,7 +271,10 @@ def pin_layers(spec: Spec, venv_builder: str, base: str) -> tuple[str, str]:
     (context / "50-manti-no-host-keys").write_text(f'DPkg::Post-Invoke {{ "rm -f {HOST_KEYS}"; }};\n')
     (context / "Containerfile.base").write_text(
         "ARG FROM\nFROM ${FROM}\nCOPY 50-manti-snapshot 50-manti-no-host-keys /etc/apt/apt.conf.d/\n"
-        "COPY 50-manti-ceph /etc/apt/preferences.d/\n")
+        "COPY 50-manti-ceph /etc/apt/preferences.d/\n"
+        # Upstream's base ships packages older than the snapshot (glibc); bring them to it.
+        "RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y "
+        "&& apt-get clean && rm -rf /var/lib/apt/lists/*\n")
     tags = (f"localhost/manti-pin/{spec.image}-venv_builder:{spec.branch}", f"localhost/manti-pin/{spec.image}-base:{spec.branch}")
     run(ENGINE, "build", "-q", "-f", str(context / "Containerfile.venv_builder"), "--build-arg", f"FROM={venv_builder}",
         "-t", tags[0], str(context))
