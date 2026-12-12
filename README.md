@@ -69,4 +69,6 @@ python3 tools/metal3.py scan localhost/manti/metal3-ironic:arm64
   each `images/*.toml`.
 - **An image**: `images/<image>.toml` naming upstream's Dockerfile, and its project in `renovate.json`.
   Upstream has no Dockerfile for it: `carried/<image>/Dockerfile` and `carried = true`, removed when upstream's lands.
+  Its package starts private: after the first release that publishes it, an organization administrator makes it public
+  once, in its package settings.
 - **A constraint**: a line in the branch's `[constraints]`, with the CVEs or the reason.
