@@ -100,7 +100,8 @@ first time a file pins it. The pin keeps naming the source, so Renovate still wa
 ## By hand
 
 - **The snapshot date** (`snapshot` in each branch file): the date Ubuntu's packages are taken from. Move it to pick up
-  Ubuntu's security updates, at least monthly and whenever the scan names an OS package. One pull request per branch.
+  Ubuntu's security updates, at least monthly and whenever the scan names an OS package. Every package in upstream's base image is
+  upgraded to it too, so a fix in the base (glibc) needs no new digest. One pull request per branch.
 - **Ceph's version** (`[ceph]` in each branch file): its repository keeps only its newest version, so when it publishes
   one, builds fail with the old version missing. Move it to the new one.
 - **A new branch, image or driver**: see the README's Add section.
