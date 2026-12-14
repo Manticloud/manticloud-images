@@ -1,0 +1,138 @@
+# kubernetes-entrypoint (entrypoint/kubernetes-entrypoint.toml): built on amd64 and arm64 runners, each checked and scanned. A
+# kubernetes-entrypoint-* tag also publishes each platform, attested with provenance and its SBOM, and joins them as one image.
+# A scan's findings are reported in its artifact, never failed on: the image is upstream's, unchanged.
+name: kubernetes-entrypoint
+
+on:
+  pull_request:
+    paths: ["entrypoint/**", "tools/entrypoint.py", "tools/build.py", ".github/workflows/kubernetes-entrypoint.yaml", ".github/workflows/mirror.yaml"]
+  push:
+    branches: [main]
+    paths: ["entrypoint/**", "tools/entrypoint.py", "tools/build.py", ".github/workflows/kubernetes-entrypoint.yaml", ".github/workflows/mirror.yaml"]
+    tags: ["kubernetes-entrypoint-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: kubernetes-entrypoint-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  mirror:
+    uses: ./.github/workflows/mirror.yaml
+    with:
+      for: entrypoint
+    permissions:
+      contents: read
+      packages: write
+
+  platform:
+    needs: mirror
+    name: kubernetes-entrypoint ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: amd64, runner: ubuntu-24.04 }
+          - { platform: arm64, runner: ubuntu-24.04-arm }
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    container:
+      image: quay.io/podman/stable:v5.8.2@sha256:663e0dbf407987b7db3f20d3588c283a8228db17b282d2029a482d4d47e36964
+      options: --privileged --volume /mnt/containers:/var/lib/containers
+    env:
+      BUILDAH_ISOLATION: oci
+      PLATFORM: ${{ matrix.platform }}
+      ONE: localhost/manti/kubernetes-entrypoint:${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sign in to read the mirror
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build
+        run: python3 tools/entrypoint.py build "$PLATFORM" "$ONE"
+      - name: Check its commit and what the image must hold
+        run: python3 tools/entrypoint.py check "$ONE"
+      - name: Scan
+        run: python3 tools/entrypoint.py scan "$ONE" --out scan
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: scan-kubernetes-entrypoint-${{ matrix.platform }}
+          path: scan/
+          if-no-files-found: ignore
+
+      - name: Publish
+        id: publish
+        if: startsWith(github.ref, 'refs/tags/kubernetes-entrypoint-')
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          name="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/kubernetes-entrypoint"
+          echo "$TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # the attest actions read Docker's credentials file, not podman's
+          mkdir -p "$HOME/.docker" && echo "$TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin --compat-auth-file "$HOME/.docker/config.json"
+          podman push --digestfile digest "$ONE" "$name:$(python3 tools/entrypoint.py version)-$PLATFORM"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "digest=$(cat digest)" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: startsWith(github.ref, 'refs/tags/kubernetes-entrypoint-')
+        with:
+          subject-name: ${{ steps.publish.outputs.name }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          push-to-registry: true
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        if: startsWith(github.ref, 'refs/tags/kubernetes-entrypoint-')
+        with:
+          subject-name: ${{ steps.publish.outputs.name }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          sbom-path: scan/sbom.cdx.json
+          push-to-registry: true
+
+  publish:
+    needs: platform
+    if: startsWith(github.ref, 'refs/tags/kubernetes-entrypoint-')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    container:
+      image: quay.io/podman/stable:v5.8.2@sha256:663e0dbf407987b7db3f20d3588c283a8228db17b282d2029a482d4d47e36964
+      options: --privileged
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Join both platforms as one image
+        id: publish
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          name="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/kubernetes-entrypoint"
+          version=$(python3 tools/entrypoint.py version)
+          echo "$TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # the attest actions read Docker's credentials file, not podman's
+          mkdir -p "$HOME/.docker" && echo "$TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin --compat-auth-file "$HOME/.docker/config.json"
+          podman manifest create "$name:$version"
+          for p in amd64 arm64; do podman manifest add "$name:$version" "docker://$name:$version-$p"; done
+          podman manifest push --all --digestfile digest "$name:$version" "docker://$name:$version"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "digest=$(cat digest)" >> "$GITHUB_OUTPUT"
+          echo "\`$name:$version@$(cat digest)\`" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.publish.outputs.name }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          push-to-registry: true

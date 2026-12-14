@@ -6,7 +6,7 @@
   build.py check IMAGE BRANCH TAG          the project commit, Ceph's version, the constraints and each driver
   build.py scan TAG [--out DIR]            Trivy, failing on a fixable critical or high CVE outside vex.json
   build.py version IMAGE BRANCH TAG        the tag to publish: <branch>-<ubuntu>-<project version>-<commit>
-  build.py mirrors [--for branches|metal3] each pinned image pulled from our copy, as JSON: source and copy
+  build.py mirrors [--for branches|metal3|entrypoint] each pinned image pulled from our copy, as JSON: source and copy
 """
 
 from __future__ import annotations
@@ -201,12 +201,15 @@ def base_refs(br: dict) -> list[str]:
 
 
 def pinned_bases(scope: str = "") -> dict[Path, list[str]]:
-    """Each file that pins a base image, and the images its build pulls: the branches', metal3's Ironic, or both."""
+    """Each file that pins a base image, and the images its build pulls: the branches', metal3's Ironic, kubernetes-entrypoint's."""
     found = {}
     if scope in ("", "branches"):
         found = {p: base_refs(load(p)) for p in sorted((ROOT / "branches").glob("*.toml"))}
     if scope in ("", "metal3"):
         found[ROOT / "metal3" / "ironic.toml"] = [load(ROOT / "metal3" / "ironic.toml")["base"]]
+    if scope in ("", "entrypoint"):
+        spec = load(ROOT / "entrypoint" / "kubernetes-entrypoint.toml")
+        found[ROOT / "entrypoint" / "kubernetes-entrypoint.toml"] = [spec["base"], spec["golang"]]
     return found
 
 
@@ -378,7 +381,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("matrix")
-    sub.add_parser("mirrors").add_argument("--for", dest="scope", choices=("branches", "metal3"), default="")
+    sub.add_parser("mirrors").add_argument("--for", dest="scope", choices=("branches", "metal3", "entrypoint"), default="")
     for name in ("build", "check", "version"):
         p = sub.add_parser(name)
         p.add_argument("image")
