@@ -6,6 +6,6 @@ source = "https://github.com/openstack/keystone"
 check = "keystone-manage --version && python -c 'import keystone.oauth1.core, keystone.federation.utils'"
 
 [branches]
-"2026.1" = { branch = "stable/2026.1", commit = "418792d9ea7bc2c8985de9ac94e6fa0c01ae1615" }
+"2026.1" = { branch = "stable/2026.1", commit = "64f1853547d2a45b1fc44d2bd8e1cf3bfbd7f42a" }
 "2026.2" = { branch = "stable/2026.2", commit = "e6dc5ae079e64c1f43347b14bdb0d4e25ae211b7" }
 master = { branch = "master", commit = "5a6525b02f8764d6cba7da8b76ff3ba2757b678a" }

@@ -6,6 +6,6 @@ source = "https://github.com/openstack/glance"
 check = "glance-manage --version"
 
 [branches]
-"2026.1" = { branch = "stable/2026.1", commit = "6c406176890b03b2fb7f01adc14aef6b7c5157f4" }
+"2026.1" = { branch = "stable/2026.1", commit = "68257a8a5f3b1fbd0ee77fa032bbc8b88f359597" }
 "2026.2" = { branch = "stable/2026.2", commit = "b2fe4c4fa242664a41f7dc0f278244cfe3772312" }
 master = { branch = "master", commit = "f74e568e0a46d6b982bfe6bdb0783cd43c6e28c0" }
