@@ -16,3 +16,4 @@ ceph_key = "https://mirror.mirantis.com/acicd/ceph-20.2.x/resolute/release.asc"
 version = "20.2.4-1+mirantis1+u26.04"
 
 [constraints]
+keystonemiddleware = { version = "13.0.3", why = "CVE-2026-131922" }

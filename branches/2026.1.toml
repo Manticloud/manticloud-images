@@ -16,6 +16,7 @@ cryptography = { version = "50.0.2", why = "CVE-2026-26007, CVE-2026-69247, CVE-
 cursive = { version = "0.3.1", why = "cryptography 47 and later dropped the binary curves 0.2.3 names at import" }
 dnspython = { version = "2.9.2", why = "CVE-2026-114605, CVE-2026-128089" }
 httplib2 = { version = "0.32.0", why = "CVE-2026-59939" }
+keystonemiddleware = { version = "12.1.1", why = "CVE-2026-131922" }
 lxml = { version = "6.1.0", why = "CVE-2026-41066" }
 Mako = { version = "1.3.12", why = "CVE-2026-41205, CVE-2026-44307" }
 msgpack = { version = "1.2.3", why = "CVE-2026-114613, GHSA-6v7p-g79w-8964" }
@@ -24,5 +25,6 @@ oauthlib = { version = "4.0.1", why = "CVE-2026-49272, CVE-2026-118669" }
 PyJWT = { version = "2.14.0", why = "CVE-2026-32597, CVE-2026-48526, CVE-2026-102267, CVE-2026-102268 (critical), CVE-2026-102271, GHSA-pxh4-856f-4h89" }
 pyOpenSSL = { version = "26.4.0", why = "CVE-2026-27459; 26.4.0 is the first that takes cryptography 50" }
 pysaml2 = { version = "7.5.5", why = "7.5.4 caps pyOpenSSL below 24.3, which rules out every patched cryptography" }
+ujson = { version = "5.12.1", why = "CVE-2026-32874, CVE-2026-32875, CVE-2026-44660" }
 urllib3 = { version = "2.8.0", why = "CVE-2026-44431, CVE-2026-44432, CVE-2026-97687, CVE-2026-97689" }
 zstd = { version = "1.5.7.2", why = "1.5.7.3 is yanked on PyPI: not thread safe" }
