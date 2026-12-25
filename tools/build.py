@@ -29,6 +29,9 @@ TRIVY = "ghcr.io/aquasecurity/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818d
 # openssh-server's install makes host keys; every pod would share them, and anyone could pull them. Nova's chart
 # makes a pod's own when none is there, so the hook in our base layer removes them in the RUN that installs.
 HOST_KEYS = "/etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub"
+# A service manager Ubuntu 26.04's container image ships outside any package: the snapshot never fixes its Go CVEs, and
+# nothing in these images runs it, so our base layer removes it.
+PEBBLE = "/usr/bin/pebble"
 CEPH_PACKAGES = ("ceph", "ceph-common", "python3-rados", "python3-rbd", "python3-cephfs", "python3-ceph-argparse",
                  "python3-ceph-common", "librados2", "librbd1", "libcephfs2", "libradosstriper1", "librgw2")
 SOURCE = "https://github.com/Manticloud/manticloud-images"
@@ -277,7 +280,7 @@ def pin_layers(spec: Spec, venv_builder: str, base: str) -> tuple[str, str]:
         "COPY 50-manti-ceph /etc/apt/preferences.d/\n"
         # Upstream's base ships packages older than the snapshot (glibc); bring them to it.
         "RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y "
-        "&& apt-get clean && rm -rf /var/lib/apt/lists/*\n")
+        f"&& apt-get clean && rm -rf /var/lib/apt/lists/* {PEBBLE}\n")
     tags = (f"localhost/manti-pin/{spec.image}-venv_builder:{spec.branch}", f"localhost/manti-pin/{spec.image}-base:{spec.branch}")
     run(ENGINE, "build", "-q", "-f", str(context / "Containerfile.venv_builder"), "--build-arg", f"FROM={venv_builder}",
         "-t", tags[0], str(context))
@@ -335,6 +338,8 @@ def check(spec: Spec, tag: str) -> None:
             failures.append(f"{name} is {frozen[norm(name)]}, not the pinned {pin['version']}")
     if keys := in_image(tag, f"ls {HOST_KEYS} 2>/dev/null").stdout.split():
         failures.append(f"SSH host keys baked into the image: {', '.join(keys)}")
+    if in_image(tag, f"test ! -e {PEBBLE}").returncode:
+        failures.append(f"{PEBBLE} is in the image: nothing here runs it, and no package update fixes it")
     checks = [("image", spec.img["check"])] + [(f"driver {n}", d["check"]) for n, d in spec.drivers.items()]
     for what, script in checks:
         result = in_image(tag, script)

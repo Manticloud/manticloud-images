@@ -2,7 +2,7 @@
 ubuntu = "ubuntu_resolute"
 venv_builder = "quay.io/airshipit/venv_builder:2026.2-ubuntu_resolute@sha256:1e3bb8d72361c1620c48bac9ba8c45c8309282c82fea7d987fcc4ae9addd92cd"
 base = "quay.io/airshipit/base:2026.2-ubuntu_resolute@sha256:1f62e77e81ff887d11fe86ff58d9a9f9a544e4cabd466a0e83b8e311162b9416"
-snapshot = "20261211T000000Z"
+snapshot = "20261224T000000Z"
 
 [ceph]
 version = "20.2.4-1+mirantis1+u26.04"
@@ -12,6 +12,7 @@ aiohttp = { version = "3.14.4", why = "CVE-2026-111064, CVE-2026-111066, CVE-202
 cryptography = { version = "50.0.2", why = "CVE-2026-26007, CVE-2026-69247, CVE-2026-69249, GHSA-537c-gmf6-5ccf" }
 cursive = { version = "0.3.1", why = "cryptography 47 and later dropped the binary curves 0.2.3 names at import" }
 dnspython = { version = "2.9.2", why = "CVE-2026-114605, CVE-2026-128089" }
+keystonemiddleware = { version = "13.0.3", why = "CVE-2026-131922" }
 msgpack = { version = "1.2.3", why = "CVE-2026-114613" }
 oauthlib = { version = "4.0.1", why = "CVE-2026-49272, CVE-2026-118669" }
 pyasn1 = { version = "0.6.5", why = "CVE-2026-119194, CVE-2026-119195, CVE-2026-119196, CVE-2026-119197" }

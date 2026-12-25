@@ -29,26 +29,44 @@ jobs:
           gh release download --pattern images.txt --dir . || { echo "No release yet"; exit 0; }
           # Trivy exits 3 on a finding and 1 on its own error (a pull it can't make, a database it can't fetch): an
           # error fails this job instead of opening an issue. It scans CVEs only, as the build's scan does.
+          issues=$(gh issue list --state open --limit 1000 --json number,title) ||
+            { echo "::error::Couldn't read the open issues"; exit 1; }
+          # One image that can't be scanned or posted never stops the rest: the job fails at the end.
           failed=0
           while read -r ref; do
             [ -n "$ref" ] || continue
-            title="CVEs in ${ref%%@*}"
+            # The image and its branch, so a release that moves the project's commit keeps the same issue
+            title="CVEs in $(sed -E 's/@.*//; s/-ubuntu_.*//' <<< "$ref")"
             rc=0
             docker run --rm -v "$PWD:/w" -e TRIVY_USERNAME="$GITHUB_ACTOR" -e TRIVY_PASSWORD="$GH_TOKEN" "$TRIVY" \
-              image -q --scanners vuln --format table --exit-code 3 --vex /w/vex.json \
-              --ignore-unfixed --severity CRITICAL,HIGH "$ref" > report.txt 2>&1 || rc=$?
+              image -q --scanners vuln --format json --output /w/report.json --exit-code 3 --vex /w/vex.json \
+              --ignore-unfixed --severity CRITICAL,HIGH "$ref" > error.txt 2>&1 || rc=$?
             case "$rc" in
               0) found=0 ;;
               3) found=1 ;;
-              *) echo "::error::Couldn't scan $ref"; cat report.txt; failed=1; continue ;;
+              *) echo "::error::Couldn't scan $ref"; cat error.txt; failed=1; continue ;;
             esac
-            issue=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
+            # an issue opened before titles stopped at the branch has the rest of its tag after a dash
+            issue=$(jq -r --arg t "$title" '[.[] | select(.title == $t or (.title | startswith($t + "-")))][0].number // empty' \
+              <<< "$issues")
             if [ "$found" = 1 ]; then
-              { echo "Fixable critical or high CVEs in \`$ref\`, $(date -u +%F):"; echo '```'; cat report.txt; echo '```'; } > body.md
-              if [ -n "$issue" ]; then gh issue comment "$issue" --body-file body.md
-              else gh issue create --title "$title" --body-file body.md; fi
+              # A line per package, since Trivy's own table is longer than the 65,536 characters GitHub takes in one
+              # comment, with the file it's in where that isn't Ubuntu's package database (a Go program, Python's packages)
+              { echo "Fixable critical or high CVEs in \`$ref\`, $(date -u +%F):"; echo
+                jq -r '[.Results[]? | (if .Class == "os-pkgs" then "" else " (\(.Target))" end) as $file
+                    | .Vulnerabilities[]? | . + {file: $file}]
+                  | group_by([.PkgName, .InstalledVersion, .FixedVersion, .file])[]
+                  | "- **\(.[0].PkgName)** \(.[0].InstalledVersion)\(.[0].file), fixed in \(.[0].FixedVersion): "
+                    + ([.[] | .VulnerabilityID + (if .Severity == "CRITICAL" then " (critical)" else "" end)]
+                       | unique | join(", "))' report.json
+              } > body.md || { echo "::error::Couldn't read what the scan of $ref found"; failed=1; continue; }
+              if [ -n "$issue" ]; then set -- comment "$issue" --body-file body.md
+              else set -- create --title "$title" --body-file body.md; fi
             elif [ -n "$issue" ]; then
-              gh issue close "$issue" --comment "No fixable critical or high CVE on $(date -u +%F)."
+              set -- close "$issue" --comment "No fixable critical or high CVE on $(date -u +%F)."
+            else
+              continue
             fi
+            gh issue "$@" || { echo "::error::Couldn't post on \"$title\""; failed=1; }
           done < images.txt
           exit "$failed"

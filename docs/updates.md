@@ -67,9 +67,10 @@ Renovate never edits `[constraints]` or the snapshot date.
 
 `.github/workflows/scan.yaml` scans every image the latest release published, every day, against Trivy's current
 database. A CVE published after the release shows up here: the workflow keeps one issue per image and branch open while
-a fixable critical or high CVE is found, adds the day's report to it, and closes it when none is. It looks for CVEs
-only, as the build's scan does. A scan that can't run (a pull refused, Trivy's database out of reach) fails the workflow
-instead of opening an issue: its log names the image.
+a fixable critical or high CVE is found, adds the day's list to it, and closes it when none is. The list has a line per
+package: the version it has, the one that fixes it, the CVEs, and the file it's in for a Go program or a Python package.
+It looks for CVEs only, as the build's scan does. A scan that can't run (a pull refused, Trivy's database out of reach)
+or a list GitHub won't take fails the workflow once every image was tried: its log names the image.
 
 To fix one: add the package to the branch's `[constraints]` at the fixed version, with the CVE IDs as its `why`, and open
 a pull request. Its build shows whether the fix fits: cryptography 49, for example, needed pyOpenSSL 26.3.0 to resolve,

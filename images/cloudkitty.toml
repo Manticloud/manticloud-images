@@ -1,0 +1,11 @@
+# CloudKitty, rating.
+dockerfile = "cloudkitty/Dockerfile"
+repo_arg = "CLOUDKITTY_REPO"
+ref_arg = "CLOUDKITTY_REF"
+source = "https://github.com/openstack/cloudkitty"
+check = "cloudkitty-processor --version && python -c 'import cloudkitty.api.app, cloudkitty.collector.prometheus, cloudkitty.fetcher.prometheus, cloudkitty.storage.v2.influx'"
+
+[branches]
+"2026.1" = { branch = "stable/2026.1", commit = "3e1102ead9551bbc8a68567fa19a6adc572b58ac" }
+"2026.2" = { branch = "stable/2026.2", commit = "0685cc330e83310dc7a313dfdaf53760e3d0c6d4" }
+master = { branch = "master", commit = "652da88160b9b3b2f21a907a0a2e005e364e6a20" }

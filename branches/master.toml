@@ -1,7 +1,7 @@
 # OpenStack master on Ubuntu 26.04. openstack-helm-images publishes no master base images, so they're built here
 # from its own Dockerfiles, every input pinned. For development against the next release, never for production.
 ubuntu = "ubuntu_resolute"
-snapshot = "20261211T000000Z"
+snapshot = "20261224T000000Z"
 
 [build_base]
 from = "public.ecr.aws/ubuntu/ubuntu:resolute@sha256:1cec10ad04e9e13d1107ae55c475ea3e8305871bd644fe39d7a926e91eaa3642"
@@ -16,3 +16,4 @@ ceph_key = "https://mirror.mirantis.com/acicd/ceph-20.2.x/resolute/release.asc"
 version = "20.2.4-1+mirantis1+u26.04"
 
 [constraints]
+keystonemiddleware = { version = "13.0.3", why = "CVE-2026-131922" }

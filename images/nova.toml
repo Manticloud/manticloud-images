@@ -7,6 +7,6 @@ source = "https://github.com/openstack/nova"
 check = "nova-manage --version"
 
 [branches]
-"2026.1" = { branch = "stable/2026.1", commit = "b6d2057c0ea023c799a7da77958b1f12dd95fb85" }
+"2026.1" = { branch = "stable/2026.1", commit = "6a7641e97f0927ce0d0df24e425289073aee992b" }
 "2026.2" = { branch = "stable/2026.2", commit = "c461723b75b71fb58408ee049400eee54d22c234" }
 master = { branch = "master", commit = "ccb51d6f2ef740d092f75dda6d44812d2c5d2b9c" }
