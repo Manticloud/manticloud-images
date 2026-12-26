@@ -42,6 +42,7 @@ regular expression per kind of pin. Both are free on a public repository.
 | Ironic's base image | `metal3/ironic.toml`: `base` | the tag's current digest |
 | kubernetes-entrypoint's commit | `entrypoint/kubernetes-entrypoint.toml` | airship/kubernetes-entrypoint's `master` branch |
 | kubernetes-entrypoint's base and Go images | `entrypoint/kubernetes-entrypoint.toml`: `base`, `golang` | the tag's current digest |
+| libvirt's Ubuntu image | `libvirt/libvirt.toml`: `base` | the tag's current digest |
 
 Renovate's **Dependency Dashboard** issue lists every pin it found and every pending update. A pin missing from it means
 its `customManagers` expression didn't match the file: fix the expression, or the file.
@@ -89,7 +90,7 @@ kubernetes-entrypoint comes from airship's GitHub mirror (`github.com/airshipit/
 
 ## Base images pulled from our copy
 
-Two sources can't be pulled from directly: `public.ecr.aws` (master's Ubuntu, and kubernetes-entrypoint's Ubuntu and Go) caps anonymous pulls per address, and
+Two sources can't be pulled from directly: `public.ecr.aws` (master's and libvirt's Ubuntu, and kubernetes-entrypoint's Ubuntu and Go) caps anonymous pulls per address, and
 GitHub's runners share their addresses; `quay.io/centos` (metal3's Ironic) deletes a digest once its tag moves on.
 `build.py`'s `MIRRORS` names them: the builds pull the same digest from `ghcr.io/manticloud/mirror/` instead, and
 `mirror.yaml`, which every build workflow calls first, copies a digest there, every architecture with its digest kept, the
@@ -107,9 +108,15 @@ first time a file pins it. The pin keeps naming the source, so Renovate still wa
 
 - **The snapshot date** (`snapshot` in each branch file): the date Ubuntu's packages are taken from. Move it to pick up
   Ubuntu's security updates, at least monthly and whenever the scan names an OS package. Every package in upstream's base image is
-  upgraded to it too, so a fix in the base (glibc) needs no new digest. One pull request per branch.
+  upgraded to it too, so a fix in the base (glibc) needs no new digest. One pull request per branch. 2026.1's also moves the
+  `libvirt` image, whose QEMU and libvirt are Ubuntu's packages.
+- **The oldest QEMU** (`[qemu]` in `libvirt/libvirt.toml`): the first version of each Ubuntu release that has the fixes an
+  instance's disks depend on. Raise it when Ubuntu fixes another bug that loses or damages data, with the bug's link in `why`;
+  add a line for a new Ubuntu release only once you know which version of its QEMU has them. Never lower it to make a build pass.
 - **Ceph's version** (`[ceph]` in each branch file): its repository keeps only its newest version, so when it publishes
   one, builds fail with the old version missing. Move it to the new one.
+- **The key of Ceph's repository** (`ceph_keyring` in `libvirt/libvirt.toml`): once the repository has another key, `libvirt`'s
+  check fails and names it. Move it only when you know why the key changed.
 - **A new branch, image or driver**: see the README's Add section.
 
 ## Publishing

@@ -1,0 +1,101 @@
+# The libvirt image (libvirt/libvirt.toml): built, checked, scanned, built again from scratch and compared. A libvirt-* tag
+# also publishes it, attested with provenance and its SBOM. One whose QEMU is too old never gets a name to publish.
+name: libvirt
+
+on:
+  pull_request:
+    paths: ["libvirt/**", "branches/2026.1.toml", "upstream.toml", "vex.json", "build-noise.toml", "tools/libvirt.py", "tools/build.py", "tools/compare_builds.py", ".github/workflows/libvirt.yaml", ".github/workflows/mirror.yaml"]
+  push:
+    branches: [main]
+    paths: ["libvirt/**", "branches/2026.1.toml", "upstream.toml", "vex.json", "build-noise.toml", "tools/libvirt.py", "tools/build.py", "tools/compare_builds.py", ".github/workflows/libvirt.yaml", ".github/workflows/mirror.yaml"]
+    tags: ["libvirt-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: libvirt-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  mirror:
+    uses: ./.github/workflows/mirror.yaml
+    with:
+      for: libvirt
+    permissions:
+      contents: read
+      packages: write
+
+  image:
+    needs: mirror
+    name: libvirt
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    container:
+      image: quay.io/podman/stable:v5.8.2@sha256:663e0dbf407987b7db3f20d3588c283a8228db17b282d2029a482d4d47e36964
+      options: --privileged --volume /mnt/containers:/var/lib/containers
+    env:
+      BUILDAH_ISOLATION: oci
+      ONE: localhost/manti/libvirt:one
+      TWO: localhost/manti/libvirt:two
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sign in to read the mirror
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build
+        run: python3 tools/libvirt.py build "$ONE"
+      - name: Check its QEMU, its packages and what the image must hold
+        run: python3 tools/libvirt.py check "$ONE"
+      - name: Scan
+        run: python3 tools/libvirt.py scan "$ONE" --out scan
+      - name: Build again from scratch
+        run: python3 tools/libvirt.py build "$TWO" --no-cache
+      - name: Compare the two builds
+        run: python3 tools/compare_builds.py "$ONE" "$TWO"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: scan-libvirt
+          path: scan/
+          if-no-files-found: ignore
+
+      - name: Publish
+        id: publish
+        if: startsWith(github.ref, 'refs/tags/libvirt-')
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          name="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/libvirt"
+          version=$(python3 tools/libvirt.py version "$ONE")
+          echo "$TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # the attest actions read Docker's credentials file, not podman's
+          mkdir -p "$HOME/.docker" && echo "$TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin --compat-auth-file "$HOME/.docker/config.json"
+          podman push --digestfile digest "$ONE" "$name:$version"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "digest=$(cat digest)" >> "$GITHUB_OUTPUT"
+          echo "\`$name:$version@$(cat digest)\`" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: startsWith(github.ref, 'refs/tags/libvirt-')
+        with:
+          subject-name: ${{ steps.publish.outputs.name }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          push-to-registry: true
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        if: startsWith(github.ref, 'refs/tags/libvirt-')
+        with:
+          subject-name: ${{ steps.publish.outputs.name }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          sbom-path: scan/sbom.cdx.json
+          push-to-registry: true

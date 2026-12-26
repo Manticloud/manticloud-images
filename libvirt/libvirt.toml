@@ -1,0 +1,31 @@
+# libvirt and QEMU, which start and run the instances of every compute server: openstack-helm-images' own
+# libvirt/Dockerfile, unchanged, at upstream.toml's commit, for amd64 as upstream builds it (tools/libvirt.py). It
+# shares its branch's snapshot, Ceph version and Ubuntu release, so moving those moves this image too.
+branch = "2026.1"
+dockerfile = "libvirt/Dockerfile"
+# Ubuntu's own image, pulled from our copy: upstream's quay.io/airshipit/ubuntu:noble is an older copy of it, January 2026's
+base = "public.ecr.aws/ubuntu/ubuntu:noble@sha256:47c04d48ae8c618d8f6835ffb0bfd4305c5e096786c7da7bdd1828f02063d7f4"
+# upstream's build arguments for the branch (its zuul.d/libvirt.yaml). The Cloud Archive of RELEASE has no snapshots, so
+# nothing is taken from it: every package is Ubuntu's own or Ceph's.
+release = "gazpacho"
+ceph_repo = "https://mirror.mirantis.com/acicd/ceph-20.2.x/noble"
+ceph_key = "https://mirror.mirantis.com/acicd/ceph-20.2.x/noble/release.asc"
+# the sha256 of that key in the image (/etc/apt/keyrings/ceph.gpg): the repository has no snapshot, so check refuses another
+ceph_keyring = "498dcfc185b7e7ea88ca0b12561bac1ea0e76d73f479b35ddc61a86d7387d0da"
+
+# - the ids that own instances' files on a compute server, as upstream's published image has them
+# - the machine types of instances already running: only Ubuntu's QEMU knows them, and a live move needs them
+# - Ceph volumes, and the commands openstack-helm's libvirt chart runs
+check = '''
+[ "$(id -u nova):$(id -g nova):$(id -u libvirt-qemu):$(getent group kvm | cut -d: -f3,4)" = 42424:42424:64055:106:nova ] || { echo "nova, libvirt-qemu or kvm has another id"; exit 1; }
+for m in pc-i440fx-noble pc-q35-noble pc-i440fx-jammy pc-q35-jammy; do qemu-system-x86_64 -machine help | grep -q "^$m " || { echo "no machine type $m"; exit 1; }; done
+# it only looks for its Ceph configuration once the driver and Ceph's library are loaded
+qemu-system-x86_64 -machine none -nodefaults -display none -blockdev driver=rbd,node-name=v,pool=p,image=i,conf=/none 2>&1 | grep -q 'error reading conf file /none' || { echo "QEMU can't load Ceph volumes"; exit 1; }
+for c in libvirtd virsh cgcreate cgexec systemd-run ovs-vsctl ceph ip modprobe dmidecode; do command -v $c > /dev/null || { echo "no $c"; exit 1; }; done
+'''
+
+# The first QEMU of an Ubuntu release that copies everything an instance writes while its disks are copied by a live move:
+# an older one leaves some writes out and reports no error. An older one, or a release not named here, fails the build.
+[qemu]
+why = "it can lose what an instance writes as a live move starts to copy its disks (https://bugs.launchpad.net/bugs/2156307)"
+noble = "1:8.2.2+ds-0ubuntu1.19"
