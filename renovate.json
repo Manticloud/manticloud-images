@@ -290,6 +290,17 @@
         "(?:base|golang) = \"(?<depName>[^:\"]+):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[0-9a-f]{64})\""
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "description": "libvirt's Ubuntu image by tag and digest",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^libvirt/libvirt\\.toml$/"
+      ],
+      "matchStrings": [
+        "base = \"(?<depName>[^:\"]+):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[0-9a-f]{64})\""
+      ],
+      "datasourceTemplate": "docker"
     }
   ]
 }
