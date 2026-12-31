@@ -1,0 +1,9 @@
+# Magnum, Kubernetes clusters for projects. Its drivers/ add the Cluster API driver and the Helm it runs.
+dockerfile = "magnum/Dockerfile"
+repo_arg = "MAGNUM_REPO"
+ref_arg = "MAGNUM_REF"
+source = "https://github.com/openstack/magnum"
+check = "magnum-db-manage --help >/dev/null && magnum-conductor --version && python -c 'import magnum.api.app, magnum.conductor.handlers.cluster_conductor, keystonemiddleware.auth_token'"
+
+[branches]
+"2026.1" = { branch = "stable/2026.1", commit = "44f4218f81e7c140b935f130211f44254bbffe53" }

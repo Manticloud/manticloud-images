@@ -105,6 +105,11 @@ class Spec:
             for pkg in drv.get("python", []):
                 if pkg.startswith("git+") and not COMMIT.match(pkg.rsplit("@", 1)[-1]):
                     problems.append(f"drivers/{self.image}/{name}.toml: {pkg} isn't pinned to a full commit")
+            for g in drv.get("go", []):
+                if missing := [k for k in ("repo", "tag", "main", "version", "path") if not g.get(k)]:
+                    problems.append(f"drivers/{self.image}/{name}.toml: a [[go]] program has no {', '.join(missing)}")
+                if not COMMIT.match(g.get("commit", "")) or not DIGEST_REF.match(g.get("golang", "")):
+                    problems.append(f"drivers/{self.image}/{name}.toml: {g.get('repo')} needs a full commit, and its golang image a digest")
         if problems:
             raise SystemExit("\n".join(problems))
 
@@ -121,6 +126,9 @@ class Spec:
 
     def python(self) -> list[str]:
         return sorted({p for d in self.drivers.values() for p in d.get("python", [])})
+
+    def go(self) -> list[dict]:
+        return [g for d in self.drivers.values() for g in d.get("go", [])]
 
     def extras(self) -> dict[str, dict]:
         return self.img.get("extra", {})
@@ -204,10 +212,11 @@ def base_refs(br: dict) -> list[str]:
 
 
 def pinned_bases(scope: str = "") -> dict[Path, list[str]]:
-    """Each file that pins a base image, and the images its build pulls: the branches', metal3's Ironic, kubernetes-entrypoint's, libvirt's."""
+    """Each file that pins a base image, and the images its build pulls: the branches' and the drivers' Go, metal3's Ironic, kubernetes-entrypoint's, libvirt's."""
     found = {}
     if scope in ("", "branches"):
         found = {p: base_refs(load(p)) for p in sorted((ROOT / "branches").glob("*.toml"))}
+        found |= {p: refs for p in sorted((ROOT / "drivers").glob("*/*.toml")) if (refs := [g["golang"] for g in load(p).get("go", [])])}
     if scope in ("", "metal3"):
         found[ROOT / "metal3" / "ironic.toml"] = [load(ROOT / "metal3" / "ironic.toml")["base"]]
     if scope in ("", "entrypoint"):
@@ -297,6 +306,30 @@ def unconstrained(spec: Spec, constraints: str) -> list[str]:
     return [p for p in spec.python() if not p.startswith("git+") and "==" not in p and norm(p) not in known]
 
 
+GO_STAGE = """FROM --platform=$BUILDPLATFORM {golang} AS go{n}
+ARG TARGETARCH
+COPY {n} /src
+WORKDIR /src
+RUN {get}CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -buildvcs=false -ldflags "-s -w -X {version}={tag}" -o /out {main}
+"""
+
+
+def add_programs(spec: Spec, tag: str, base: str) -> None:
+    """The programs a driver runs that Ubuntu doesn't package, built from their commits, on the image upstream's Dockerfile built."""
+    context = WORK / f"{spec.image}-{spec.branch}" / "go"
+    shutil.rmtree(context, ignore_errors=True)
+    stages, copies = "", ""
+    for n, g in enumerate(spec.go()):
+        run("git", "clone", "-q", "--depth", "1", "--branch", g["tag"], g["repo"], str(context / str(n)))
+        if run("git", "rev-parse", "HEAD", capture=True, cwd=context / str(n)).strip() != g["commit"]:
+            raise SystemExit(f"{g['repo']} {g['tag']} isn't {g['commit']}")
+        get = f"go get {' '.join(g['newer'])} && " if g.get("newer") else ""
+        stages += GO_STAGE.format(n=n, get=get, **{k: g[k] for k in ("version", "tag", "main")}, golang=mirrored(g["golang"]))
+        copies += f"COPY --from=go{n} /out {g['path']}\n"
+    (context / "Containerfile").write_text(f"ARG BASE\n{stages}FROM ${{BASE}}\n{copies}")
+    run(ENGINE, "build", "--build-arg", f"BASE={base}", "-f", str(context / "Containerfile"), "-t", tag, str(context))
+
+
 def build(spec: Spec, tag: str, no_cache: bool) -> None:
     ohi = upstream_checkout(spec)
     venv_builder, base = pin_layers(spec, *base_images(spec, ohi))
@@ -315,7 +348,10 @@ def build(spec: Spec, tag: str, no_cache: bool) -> None:
         cmd += ["--label", f"{key}={value}"]
     if no_cache:
         cmd.append("--no-cache")
-    run(*cmd, "-t", tag, str(ohi))
+    first = f"localhost/manti-pin/{spec.image}-alone:{spec.branch}" if spec.go() else tag
+    run(*cmd, "-t", first, str(ohi))
+    if spec.go():
+        add_programs(spec, tag, first)
 
 
 def in_image(tag: str, script: str) -> subprocess.CompletedProcess:

@@ -3,6 +3,7 @@
 import re
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -90,6 +91,18 @@ class Constraints(unittest.TestCase):
 
     def test_no_pins_changes_nothing(self):
         self.assertEqual(build.constrain(self.ORIGINAL, {}), self.ORIGINAL)
+
+    def test_a_drivers_program_without_a_full_commit_a_pinned_go_or_a_field_is_refused(self):
+        good = build.Spec("magnum", "2026.1").go()
+        self.assertTrue(good)
+        load = build.load
+        for bad in ({"commit": "v3.22.2"}, {"golang": "golang:1.26"}, {"path": ""}):
+            def changed(path, bad=bad):
+                d = load(path)
+                return {**d, "go": [{**d["go"][0], **bad}]} if "go" in d else d
+            with self.subTest(**bad), unittest.mock.patch.object(build, "load", changed), self.assertRaises(SystemExit) as said:
+                build.Spec("magnum", "2026.1")
+            self.assertIn("capi-helm.toml", str(said.exception))
 
     def test_a_driver_package_must_be_constrained_or_pinned(self):
         spec = build.Spec("cinder", "2026.1")
