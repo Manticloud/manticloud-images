@@ -1,0 +1,18 @@
+# Cluster API: Magnum's magnum-capi-helm driver, which runs Helm. Helm 3 only: the driver's calls break on Helm 4.2.1 and later.
+packages = []
+python = ["magnum-capi-helm==1.4.0", "osprofiler"]   # Magnum lists its own options only with osprofiler there
+check = "helm version --short | grep -q '^v3[.]' && python -c 'from magnum.drivers.common import driver; assert \"k8s_capi_helm_v1\" in [e.name for e, _ in driver.Driver.load_entry_points()]'"
+license = "Apache-2.0"
+source = "https://github.com/openstack/magnum-capi-helm"
+tested = false
+
+# built here: Helm's own 3.22.2 has six fixable high CVEs, from the Go and the network library it was built with
+[[go]]
+repo = "https://github.com/helm/helm"
+tag = "v3.22.2"
+commit = "408a02119ceab973b89c93f17bd2b00400dc9ae5"
+golang = "public.ecr.aws/docker/library/golang:1.26.12-trixie@sha256:b2c8c53becd3d01a624909c470eb30447fd04bbdd6785b24dfc6ec9842f73045"
+newer = ["golang.org/x/net@v0.65.0"]
+main = "./cmd/helm"
+version = "helm.sh/helm/v3/internal/version.version"
+path = "/usr/local/bin/helm"

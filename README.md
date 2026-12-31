@@ -106,7 +106,8 @@ python3 tools/libvirt.py scan localhost/manti/libvirt:one
 ## Add
 
 - **A driver**: `drivers/<image>/<name>.toml`. Its Python packages are in upper-constraints, pinned with `==`, or a
-  git source at a full commit; its `check` proves it loads; `branches` limits it to some branches.
+  git source at a full commit; its `check` proves it loads; `branches` limits it to some branches. A program Ubuntu doesn't
+  package (Magnum's Helm) is a `[[go]]` entry: its source at a full commit, the Go image by digest, and any newer modules.
 - **A branch** (2027.1): `branches/2027.1.toml` once openstack-helm-images publishes its base images, and a line in
   each `images/*.toml`.
 - **An image**: `images/<image>.toml` naming upstream's Dockerfile, and its project in `renovate.json`.

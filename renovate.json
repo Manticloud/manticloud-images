@@ -69,6 +69,18 @@
       "datasourceTemplate": "git-refs"
     },
     {
+      "description": "magnum, at a commit on each OpenStack branch",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^images/magnum\\.toml$/"
+      ],
+      "matchStrings": [
+        "\\{ branch = \"(?<currentValue>[^\"]+)\", commit = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
+      ],
+      "depNameTemplate": "https://github.com/openstack/magnum",
+      "datasourceTemplate": "git-refs"
+    },
+    {
       "description": "python-openstackclient, at a commit on each OpenStack branch",
       "customType": "regex",
       "managerFilePatterns": [
@@ -281,15 +293,27 @@
       "datasourceTemplate": "git-refs"
     },
     {
-      "description": "kubernetes-entrypoint's base and Go images by tag and digest",
+      "description": "kubernetes-entrypoint's base and Go images, and the drivers' Go, by tag and digest",
       "customType": "regex",
       "managerFilePatterns": [
-        "/^entrypoint/kubernetes-entrypoint\\.toml$/"
+        "/^entrypoint/kubernetes-entrypoint\\.toml$/",
+        "/^drivers/[^/]+/[^/]+\\.toml$/"
       ],
       "matchStrings": [
         "(?:base|golang) = \"(?<depName>[^:\"]+):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[0-9a-f]{64})\""
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "description": "a program a driver runs (Magnum's Helm), at a tag and its commit",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^drivers/[^/]+/[^/]+\\.toml$/"
+      ],
+      "matchStrings": [
+        "repo = \"(?<depName>[^\"]+)\"\\ntag = \"(?<currentValue>[^\"]+)\"\\ncommit = \"(?<currentDigest>[0-9a-f]{40})\""
+      ],
+      "datasourceTemplate": "git-tags"
     },
     {
       "description": "libvirt's Ubuntu image by tag and digest",
